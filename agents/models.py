@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -165,6 +166,8 @@ class FarmerRequest(BaseModel):
     urgency_hours: int
     pickup_preferred: bool
     notes: str
+    pickup_arrangement: str | None = None
+    harvest_date: date | None = None
 
 
 class MarketAssessment(BaseModel):
