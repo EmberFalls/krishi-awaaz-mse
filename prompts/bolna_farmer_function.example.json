@@ -1,0 +1,36 @@
+{
+  "name": "start_buyer_search",
+  "description": "After the farmer has confirmed all seven listing details, call this once to start the supervised demo buyer calls. Never call before the read-back confirmation. Do not use this for unrelated questions.",
+  "pre_call_message": "I have the confirmed details. I am starting the demo buyer calls now.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "call_sid": {"type": "string", "description": "The system call reference shown in the prompt as {call_sid}; use it exactly."},
+      "crop": {"type": "string", "description": "Confirmed crop; this demo accepts onion only."},
+      "quantity_quintal": {"type": "number", "description": "Confirmed positive quantity in quintals."},
+      "harvest_date": {"type": "string", "description": "Confirmed harvest date in YYYY-MM-DD format."},
+      "village": {"type": "string", "description": "Confirmed village name."},
+      "quality_grade": {"type": "string", "description": "Confirmed produce quality/grade."},
+      "minimum_price_per_quintal": {"type": "number", "description": "Farmer's private minimum in rupees per quintal. Send only to this protected backend; never repeat it to a buyer."},
+      "pickup_preferred": {"type": "boolean", "description": "Whether buyer-arranged pickup is preferred."}
+    },
+    "required": ["call_sid", "crop", "quantity_quintal", "harvest_date", "village", "quality_grade", "minimum_price_per_quintal", "pickup_preferred"]
+  },
+  "key": "custom_task",
+  "value": {
+    "method": "POST",
+    "param": {
+      "call_sid": "%(call_sid)s",
+      "crop": "%(crop)s",
+      "quantity_quintal": "%(quantity_quintal)f",
+      "harvest_date": "%(harvest_date)s",
+      "village": "%(village)s",
+      "quality_grade": "%(quality_grade)s",
+      "minimum_price_per_quintal": "%(minimum_price_per_quintal)f",
+      "pickup_preferred": "%(pickup_preferred)s"
+    },
+    "url": "https://YOUR-PUBLIC-HOST/integrations/bolna/start-demo",
+    "api_token": "Bearer REPLACE_WITH_BOLNA_TOOL_TOKEN",
+    "headers": {"Content-Type": "application/json"}
+  }
+}

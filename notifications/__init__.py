@@ -1,0 +1,1 @@
+"""Farmer result delivery adapters."""

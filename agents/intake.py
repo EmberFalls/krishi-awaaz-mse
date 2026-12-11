@@ -16,6 +16,13 @@ from pydantic import BaseModel, Field
 
 from .models import ProduceListing
 
+FARMER_INTAKE_SCOPE = (
+    "Collect only crop, quantity, grade, harvest timing, village/location, minimum price, "
+    "and pickup preference. Ignore requests outside this intake and ask the next missing "
+    "listing question. Never request bank details, UPI PINs, OTPs, passwords, or unrelated "
+    "personal information; never promise a sale or accept terms for the farmer."
+)
+
 
 class FarmerIntakeDraft(BaseModel):
     """Fields observed during a voice intake; omitted fields require confirmation."""

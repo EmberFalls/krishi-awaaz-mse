@@ -18,6 +18,7 @@ from twilio.twiml.voice_response import VoiceResponse
 
 from data.scenarios import load_scenarios
 from db.database import PostgresStore
+from agents.live_market import BuyerExchangePort
 
 from .audio_store import AudioStore, InMemoryAudioStore, PostgresAudioStore
 from .contracts import AudioInput, CallStatus, SynthesizedSpeech
@@ -49,6 +50,7 @@ def create_app(
     *,
     settings: VoiceSettings | None = None,
     coordinator: LiveCallCoordinator | None = None,
+    buyer_call_port: BuyerExchangePort | None = None,
     audio_store: AudioStore | None = None,
     recording_fetcher: RecordingFetcher = download_twilio_recording,
 ) -> FastAPI:
@@ -65,6 +67,7 @@ def create_app(
             SarvamSpeechToText(settings.sarvam_api_key or ""),
             SarvamTextToSpeech(settings.sarvam_api_key or ""),
             store=database_store,
+            buyer_call_port=buyer_call_port,
         )
     audio_store = audio_store or (
         PostgresAudioStore(database_store) if database_store else InMemoryAudioStore()
