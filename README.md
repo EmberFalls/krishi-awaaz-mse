@@ -1,10 +1,12 @@
 # Krishi Awaaz simulation
 
-This repository contains the text-first simulation layer for Krishi Awaaz plus a provider-neutral
-voice-call foundation. The optional live server supports a Twilio recording-webhook path and a
-KooKoo HTTP/XML recorded-turn path. Both use Sarvam speech services and the existing deterministic
-simulation. A real phone call still requires an enabled provider account, configured phone access,
-and a publicly reachable HTTPS endpoint.
+For the Bolna voice demo setup, prompts, and edge-case behavior, see [docs/BOLNA_SETUP_AND_EDGE_CASES.md](docs/BOLNA_SETUP_AND_EDGE_CASES.md).
+
+This repository contains the text-first simulation layer, voice-call foundation, and a Bolna
+outbound buyer-call workflow. The optional live server also supports Twilio recording webhooks,
+KooKoo recorded-turn calls, and the Bolna API/webhook service. Exotel can hand off confirmed farmer
+details to the Bolna service over HTTPS; provider accounts, number access, and a publicly reachable
+endpoint must still be configured and rehearsed.
 
 All names, phone aliases, market prices, and commercial terms in `data/scenarios.json` are
 fictional test data. They must not be treated as current market information or real offers.
@@ -30,6 +32,52 @@ The catalog currently covers four farmers speaking Marathi, Punjabi, Tamil, and 
 three middlemen per farmer. The voice extractor also recognizes Hindi, English, and mixed-language
 crop/quantity/price phrases. Every non-English scripted conversation line includes an English
 translation for review.
+
+## Exotel farmer intake → Bolna buyer calls
+
+The Bolna service accepts a confirmed farmer listing from a Bolna intake agent at
+`POST /integrations/bolna/start-demo` or from the existing Exotel agent at
+`POST /integrations/exotel/start-demo`. Both routes use the same validated request, configured
+buyer-number allowlist, PostgreSQL run state, Bolna outbound-call API, execution webhook, offer
+validation/ranking, and Telegram delivery. The Exotel route transfers structured fields over HTTPS;
+it does not transfer call audio or return the buyer result as speech in the Exotel call. See the
+[Bolna setup guide](docs/BOLNA_SETUP_AND_EDGE_CASES.md) and [Exotel handoff contract](prompts/exotel_farmer_handoff.md).
+
+The Exotel account still needs an authenticated HTTP/custom-function tool configured with the
+documented request fields and a public HTTPS URL. Bolna agents, buyer allowlist, PostgreSQL, public
+endpoint, webhook, and Telegram also need account/environment configuration and a live rehearsal.
+
+## Edesy farmer intake → Bolna buyer calls
+
+The Edesy receiver runs separately on port `8001` and forwards only a complete listing with
+`farmer_confirmed: true` to the Bolna service on port `8000` at
+`POST /integrations/edesy/start-demo`. Configure the Edesy extraction template with a Boolean
+`pickup_preferred` field: true only when the farmer explicitly wants the buyer to pick up, false
+only when the farmer explicitly says they will deliver, and blank for unclear or other arrangements.
+The free-text `pickup_arrangement` field is optional context; the Boolean preference is the required
+field. Without an unambiguous Boolean pickup value the intake is stored but no automated buyer calls
+start. The receiver also requires a specific ISO harvest date and explicit confirmation after reading
+back all listing details.
+
+Both services need the same `DATABASE_URL` and `BOLNA_TOOL_TOKEN` in their process environments;
+the Edesy process also needs `EDESY_WEBHOOK_SECRET`. `BOLNA_INTERNAL_URL` defaults to
+`http://127.0.0.1:8000`. The current Bolna scenario only accepts its configured crop (currently
+onion), so other crops remain saved as confirmed intakes but Bolna rejects their handoff until a
+matching scenario and buyer configuration are added. See [Bolna setup guide](docs/BOLNA_SETUP_AND_EDGE_CASES.md).
+
+## Live buyer workflow boundary
+
+`agents/live_market.py` contains a provider-neutral live-buyer negotiation policy. A future telephony
+adapter can be injected into either webhook app factory as `buyer_call_port`; its `exchange` method
+speaks one agent turn and returns typed facts extracted from the buyer's reply. The core supplies
+the opening and clarification prompts, sets at most three bounded counteroffers, rejects incomplete
+terms, calculates net and risk-adjusted value, ranks provisional quotes, and renders a
+channel-neutral farmer result. Scope rules limit the agent to farmer listing intake or produce-quote
+negotiation; private-data requests, unrelated requests, and requests to commit a sale trigger a
+single redirect and provider call termination. The buyer-facing call context intentionally excludes
+the farmer's minimum price and the simulator's hidden buyer ceiling. Extraction instructions and
+explicit no-sale guardrails are defined alongside the policy.
+ResultDeliveryPort defines a channel-neutral notification boundary. The separate Bolna demo service does not use BuyerExchangePort for turn-by-turn calls: its buyer agent conducts the role-play conversation and returns extracted terms, which the backend validates and ranks. The scenario catalog remains fictional, and only explicitly configured friends receive calls. Without the Bolna route, local workflow and voice simulations continue to use simulated buyers.
 
 ## Project structure
 
