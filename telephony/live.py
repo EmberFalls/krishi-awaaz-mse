@@ -13,6 +13,9 @@ from agents.intake import (
 from agents.models import DialogueLine, SimulationResult, SimulationScenario, SpeakerType
 from db.database import PostgresStore
 from orchestration.workflow import execute_scenario
+from agents.live_market import BuyerExchangePort, run_live_buyer_workflow
+from agents.negotiation import assess_markets
+from agents.models import FarmerRequest
 
 from .contracts import (
     AudioInput,
@@ -57,11 +60,13 @@ class LiveCallCoordinator:
         speech_to_text: SpeechToText,
         text_to_speech: TextToSpeech,
         store: PostgresStore | None = None,
+        buyer_call_port: BuyerExchangePort | None = None,
     ) -> None:
         self._scenarios = {scenario.id: scenario for scenario in scenarios}
         self._speech_to_text = speech_to_text
         self._text_to_speech = text_to_speech
         self._store = store
+        self._buyer_call_port = buyer_call_port
         self._sessions: dict[str, CallSession] = {}
         self._results: dict[str, SimulationResult] = {}
 
@@ -161,7 +166,31 @@ class LiveCallCoordinator:
                 "farmer": scenario.farmer.model_copy(update={"location": location}),
             }
         )
-        result = await execute_scenario(live_scenario)
+        if self._buyer_call_port is None:
+            # Provider-free local demo remains available until a calling adapter
+            # is configured. This path uses simulated buyer conversations.
+            result = await execute_scenario(live_scenario)
+        else:
+            request = FarmerRequest(
+                farmer_id=live_scenario.farmer.id,
+                farmer_name=live_scenario.farmer.name,
+                location=live_scenario.farmer.location,
+                preferred_language=live_scenario.farmer.preferred_language,
+                listing_id=live_scenario.listing.id,
+                crop=live_scenario.listing.crop,
+                crop_local_name=live_scenario.listing.crop_local_name,
+                variety=live_scenario.listing.variety,
+                quantity_quintal=live_scenario.listing.quantity_quintal,
+                quality_grade=live_scenario.listing.quality_grade,
+                minimum_price_per_quintal=live_scenario.listing.minimum_price_per_quintal,
+                urgency_hours=live_scenario.listing.urgency_hours,
+                pickup_preferred=live_scenario.listing.pickup_preferred,
+                notes=live_scenario.listing.notes,
+            )
+            assessments = assess_markets(request, live_scenario.markets)
+            result = await run_live_buyer_workflow(
+                live_scenario, request, assessments, self._buyer_call_port
+            )
         self._results[call_id] = result
         session.status = CallStatus.COMPLETED
         session.events.append("Completed the negotiation workflow.")
